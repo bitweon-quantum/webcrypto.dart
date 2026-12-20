@@ -31,6 +31,8 @@ import 'webcrypto/rsassapkcs1v15.dart' as rsassapkcs1v15;
 // Other test files, that don't use TestRunner
 import 'webcrypto/random.dart' as random;
 import 'webcrypto/digest.dart' as digest;
+import 'regression/aes_cbc_decrypt_stream_padding.dart'
+    as aes_cbc_decrypt_stream_padding;
 import 'regression/aes_cbc_invalid_iv.dart' as aes_cbc_invalid_iv;
 import 'regression/aes_ctr_invalid_length.dart' as aes_ctr_invalid_length;
 import 'regression/aes_key_length.dart' as aes_key_length;
@@ -78,6 +80,7 @@ void runAllTests(
     for (final r in _testRunners) ...r.tests(),
     ...random.tests(),
     ...digest.tests(),
+    ...aes_cbc_decrypt_stream_padding.tests(),
     ...aes_cbc_invalid_iv.tests(),
     ...aes_ctr_invalid_length.tests(),
     ...aes_key_length.tests(),
