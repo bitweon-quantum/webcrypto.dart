@@ -1,4 +1,4 @@
-// Copyright 2026 Google LLC
+// Copyright 2026 the webcrypto.dart authors
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -29,27 +29,9 @@ List<({String name, Future<void> Function() test})> tests() => [
       final ciphertext = await key.encryptBytes(plaintext, iv);
       ciphertext[ciphertext.length - 1] ^= 0x01;
 
-      final emitted = <int>[];
-      Object? error;
-      try {
-        await for (final chunk in key.decryptStream(
-          Stream.value(ciphertext),
-          iv,
-        )) {
-          emitted.addAll(chunk);
-        }
-      } catch (e) {
-        error = e;
-      }
-
-      check(
-        error is OperationError,
-        'Expected OperationError for invalid AES-CBC padding, got $error',
-      );
-      check(
-        emitted.isEmpty,
-        'decryptStream emitted ${emitted.length} plaintext bytes before '
-        'rejecting invalid padding',
+      await _expectNoPlaintextBeforeError(
+        key.decryptStream(Stream.value(ciphertext), iv),
+        'invalid AES-CBC padding',
       );
     },
   ),
@@ -65,28 +47,76 @@ List<({String name, Future<void> Function() test})> tests() => [
         ciphertext.sublist(0, ciphertext.length - 1),
       );
 
-      final emitted = <int>[];
-      Object? error;
-      try {
-        await for (final chunk in key.decryptStream(
-          Stream.value(truncated),
-          iv,
-        )) {
-          emitted.addAll(chunk);
-        }
-      } catch (e) {
-        error = e;
-      }
-
-      check(
-        error is OperationError,
-        'Expected OperationError for truncated AES-CBC ciphertext, got $error',
+      await _expectNoPlaintextBeforeError(
+        key.decryptStream(Stream.value(truncated), iv),
+        'truncated AES-CBC ciphertext',
       );
-      check(
-        emitted.isEmpty,
-        'decryptStream emitted ${emitted.length} plaintext bytes before '
-        'rejecting truncated ciphertext',
+    },
+  ),
+  (
+    name:
+        'AES-CBC decryptStream emits no plaintext when chunked input has invalid padding',
+    test: () async {
+      final key = await AesCbcSecretKey.importRawKey(List.filled(16, 0));
+      final iv = List.filled(16, 0);
+      final plaintext = List<int>.generate(48, (i) => 100 + i);
+      final ciphertext = await key.encryptBytes(plaintext, iv);
+      ciphertext[ciphertext.length - 1] ^= 0x01;
+
+      await _expectNoPlaintextBeforeError(
+        key.decryptStream(_chunked(ciphertext, 3), iv),
+        'chunked AES-CBC ciphertext with invalid padding',
+      );
+    },
+  ),
+  (
+    name:
+        'AES-CBC decryptStream emits no plaintext when chunked input is truncated',
+    test: () async {
+      final key = await AesCbcSecretKey.importRawKey(List.filled(16, 0));
+      final iv = List.filled(16, 0);
+      final plaintext = List<int>.generate(64, (i) => i + 1);
+      final ciphertext = await key.encryptBytes(plaintext, iv);
+      final truncated = ciphertext.sublist(0, ciphertext.length - 1);
+
+      await _expectNoPlaintextBeforeError(
+        key.decryptStream(_chunked(truncated, 1), iv),
+        'chunked truncated AES-CBC ciphertext',
       );
     },
   ),
 ];
+
+Stream<List<int>> _chunked(List<int> data, int chunkSize) async* {
+  for (var offset = 0; offset < data.length; offset += chunkSize) {
+    final end = offset + chunkSize < data.length
+        ? offset + chunkSize
+        : data.length;
+    yield data.sublist(offset, end);
+  }
+}
+
+Future<void> _expectNoPlaintextBeforeError(
+  Stream<List<int>> stream,
+  String description,
+) async {
+  final emitted = <int>[];
+  Object? error;
+  try {
+    await for (final chunk in stream) {
+      emitted.addAll(chunk);
+    }
+  } catch (e) {
+    error = e;
+  }
+
+  check(
+    error is OperationError,
+    'Expected OperationError for $description, got $error',
+  );
+  check(
+    emitted.isEmpty,
+    'decryptStream emitted ${emitted.length} plaintext bytes before '
+    'rejecting $description',
+  );
+}

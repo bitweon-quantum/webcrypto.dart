@@ -1,3 +1,11 @@
+## Unreleased
+* Native AES-CBC `decryptStream` now buffers decrypted plaintext until the
+  operation succeeds, matching `decryptBytes` and the browser backend. Failed
+  decryption, including invalid PKCS#7 padding or a ciphertext length that is
+  not a multiple of 16 bytes, emits no plaintext before throwing
+  `OperationError`. Memory use for native `decryptStream` therefore scales
+  with plaintext size. AES-CBC still does not authenticate ciphertext.
+
 ## 0.6.4
 * Bumped `package:boring` to `^0.6.0` (compiles BoringSSL with `OPENSSL_SMALL`,
   fixes Linux `LD_BIND_NOW=1` loading, adds download retries and HTTPS-only

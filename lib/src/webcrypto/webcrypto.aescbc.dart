@@ -178,8 +178,13 @@ final class AesCbcSecretKey {
   ///
   /// {@macro AesCbcSecretKey-decrypt:padding}
   ///
-  /// If padding validation fails, the stream throws [OperationError] and emits
-  /// no plaintext.
+  /// On native platforms, [decryptStream] buffers all decrypted plaintext in
+  /// memory and yields it only after decryption succeeds, so memory use scales
+  /// with plaintext size. If decryption fails, including invalid PKCS#7 padding
+  /// or a ciphertext length that is not a multiple of 16 bytes, the stream
+  /// throws [OperationError] and emits no plaintext. AES-CBC does not
+  /// authenticate ciphertext; use [AesGcmSecretKey] when tamper detection is
+  /// required.
   ///
   /// {@macro AesCbcSecretKey-encryptStream/decryptStream:example}
   ///

@@ -72,11 +72,13 @@ Stream<Uint8List> _aesCbcEncryptOrDecrypt(
     // Allocate and output length integer
     final outLen = scope<ffi.Int>();
 
-    // AES-CBC decryption is only valid after PKCS#7 padding is checked in
-    // EVP_CipherFinal_ex. Buffer plaintext until that succeeds so a failed
-    // decryptStream cannot leak unauthenticated bytes. Encryption can still
-    // emit ciphertext incrementally.
-    final decrypted = encrypt ? null : BytesBuilder(copy: false);
+    // Hold decrypted chunks until EVP_CipherFinal_ex succeeds so callers do
+    // not receive plaintext from an operation that later fails with
+    // OperationError. This matches decryptBytes and the browser backend.
+    // AES-CBC does not authenticate ciphertext; use AES-GCM when tamper
+    // detection is required. Encryption can still emit ciphertext
+    // incrementally.
+    final pending = encrypt ? null : <Uint8List>[];
 
     // Process data from source
     await for (final data in source) {
@@ -89,8 +91,8 @@ Stream<Uint8List> _aesCbcEncryptOrDecrypt(
         _checkOpIsOne(ssl.EVP_CipherUpdate(ctx, outBuf, outLen, inBuf, N));
         if (outLen.value > 0) {
           final chunk = outData.sublist(0, outLen.value);
-          if (decrypted != null) {
-            decrypted.add(chunk);
+          if (pending != null) {
+            pending.add(chunk);
           } else {
             yield chunk;
           }
@@ -103,16 +105,15 @@ Stream<Uint8List> _aesCbcEncryptOrDecrypt(
     _checkOpIsOne(ssl.EVP_CipherFinal_ex(ctx, outBuf, outLen));
     if (outLen.value > 0) {
       final chunk = outData.sublist(0, outLen.value);
-      if (decrypted != null) {
-        decrypted.add(chunk);
+      if (pending != null) {
+        pending.add(chunk);
       } else {
         yield chunk;
       }
     }
-    if (decrypted != null) {
-      final plaintext = decrypted.takeBytes();
-      if (plaintext.isNotEmpty) {
-        yield plaintext;
+    if (pending != null) {
+      for (final chunk in pending) {
+        yield chunk;
       }
     }
   });
