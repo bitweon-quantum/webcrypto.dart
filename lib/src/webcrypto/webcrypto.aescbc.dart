@@ -178,6 +178,9 @@ final class AesCbcSecretKey {
   ///
   /// {@macro AesCbcSecretKey-decrypt:padding}
   ///
+  /// If padding validation fails, the stream throws [OperationError] and emits
+  /// no plaintext.
+  ///
   /// {@macro AesCbcSecretKey-encryptStream/decryptStream:example}
   ///
   /// [1]: https://csrc.nist.gov/publications/detail/sp/800-38a/final
